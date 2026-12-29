@@ -1,0 +1,173 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Shared hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isSlug(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen && val.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isHeroMode(val) {
+      return val in ['classic', 'spiderman', 'hulk', 'superman'];
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isStringArrayBounded(arr, minLen, maxLen) {
+      return arr is list && arr.size() >= minLen && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+    function isNumberArrayBounded(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is int || arr[0] is float);
+    }
+
+    function isValidPlayerSave(data, userId) {
+      return data.ownerId is string &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+        data.cash is number && data.cash >= 0 && data.cash <= 100000000 &&
+        data.bestCash is number && data.bestCash >= 0 && data.bestCash <= 100000000 &&
+        isStringArrayBounded(data.ownedPaints, 1, 20) &&
+        isStringArrayBounded(data.ownedOutfits, 1, 20) &&
+        isStringArrayBounded(data.ownedWeapons, 1, 10) &&
+        isSlug(data.selectedPaint, 32) &&
+        isSlug(data.selectedOutfit, 32) &&
+        isNumberArrayBounded(data.collectiblesFound, 50) &&
+        isHeroMode(data.heroMode) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPresence(data, playerId) {
+      return data.uid is string &&
+        data.uid == playerId &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 32 &&
+        data.room == 'suncoast-main' &&
+        data.active is bool &&
+        data.x is number && data.x >= -350 && data.x <= 350 &&
+        data.y is number && data.y >= -15 && data.y <= 260 &&
+        data.z is number && data.z >= -350 && data.z <= 350 &&
+        data.yaw is number && data.yaw >= -20 && data.yaw <= 20 &&
+        isHeroMode(data.heroMode) &&
+        isSlug(data.outfit, 32) &&
+        data.inVehicle is bool &&
+        data.isSuperFlying is bool &&
+        data.isWebSwinging is bool &&
+        data.isEyeLaser is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Private owner-only cloud save (no PII)
+    match /players/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().keys().hasAll([
+          'ownerId', 'displayName', 'cash', 'bestCash',
+          'ownedPaints', 'ownedOutfits', 'ownedWeapons',
+          'selectedPaint', 'selectedOutfit', 'collectiblesFound',
+          'heroMode', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'displayName', 'cash', 'bestCash',
+          'ownedPaints', 'ownedOutfits', 'ownedWeapons',
+          'selectedPaint', 'selectedOutfit', 'collectiblesFound',
+          'heroMode', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidPlayerSave(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidPlayerSave(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'cash', 'bestCash',
+          'ownedPaints', 'ownedOutfits', 'ownedWeapons',
+          'selectedPaint', 'selectedOutfit', 'collectiblesFound',
+          'heroMode', 'updatedAt'
+        ]);
+
+      allow delete: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // Public signed-in multiplayer presence (live position + hero avatar state, zero PII)
+    match /presence/{playerId} {
+      allow get: if isSignedIn() && isValidId(playerId);
+      allow list: if isSignedIn() &&
+        existing().room == 'suncoast-main' &&
+        existing().active == true;
+
+      allow create: if isVerified() &&
+        isValidId(playerId) &&
+        request.auth.uid == playerId &&
+        incoming().keys().hasAll([
+          'uid', 'displayName', 'room', 'active',
+          'x', 'y', 'z', 'yaw',
+          'heroMode', 'outfit', 'inVehicle',
+          'isSuperFlying', 'isWebSwinging', 'isEyeLaser',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'uid', 'displayName', 'room', 'active',
+          'x', 'y', 'z', 'yaw',
+          'heroMode', 'outfit', 'inVehicle',
+          'isSuperFlying', 'isWebSwinging', 'isEyeLaser',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidPresence(incoming(), playerId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(playerId) &&
+        request.auth.uid == playerId &&
+        isValidPresence(incoming(), playerId) &&
+        incoming().uid == existing().uid &&
+        incoming().room == existing().room &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Move / State sync while active
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'displayName', 'active', 'x', 'y', 'z', 'yaw',
+            'heroMode', 'outfit', 'inVehicle',
+            'isSuperFlying', 'isWebSwinging', 'isEyeLaser',
+            'updatedAt'
+          ]) ||
+          // Action: Go offline
+          (
+            incoming().active == false &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['active', 'updatedAt'])
+          )
+        );
+
+      allow delete: if isVerified() && isValidId(playerId) && request.auth.uid == playerId;
+    }
+  }
+}

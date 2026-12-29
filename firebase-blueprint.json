@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "PlayerSave": {
+      "title": "PlayerSave",
+      "description": "Private cloud save state for a signed-in Suncoast Vice player (no PII stored).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this save document.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Public in-game nickname shown in HUD/profile.",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "cash": {
+          "type": "number",
+          "description": "Current wallet balance."
+        },
+        "bestCash": {
+          "type": "number",
+          "description": "Highest cash balance reached."
+        },
+        "ownedPaints": {
+          "type": "array",
+          "description": "List of owned vehicle paint IDs (max 20)."
+        },
+        "ownedOutfits": {
+          "type": "array",
+          "description": "List of owned outfit IDs (max 20)."
+        },
+        "ownedWeapons": {
+          "type": "array",
+          "description": "List of owned weapon IDs (max 10)."
+        },
+        "selectedPaint": {
+          "type": "string",
+          "description": "Active vehicle paint ID.",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "selectedOutfit": {
+          "type": "string",
+          "description": "Active outfit ID.",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "collectiblesFound": {
+          "type": "array",
+          "description": "List of collected briefcase IDs (max 50)."
+        },
+        "heroMode": {
+          "type": "string",
+          "description": "Active hero mode.",
+          "enum": ["classic", "spiderman", "hulk", "superman"],
+          "maxLength": 16
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when cloud save was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when cloud save was last updated."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "cash",
+        "bestCash",
+        "ownedPaints",
+        "ownedOutfits",
+        "ownedWeapons",
+        "selectedPaint",
+        "selectedOutfit",
+        "collectiblesFound",
+        "heroMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlayerPresence": {
+      "title": "PlayerPresence",
+      "description": "Public live position and hero state of an online player in the Suncoast Vice lobby (no PII stored).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the online player.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Short public display name shown above the 3D avatar.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "room": {
+          "type": "string",
+          "description": "Multiplayer room identifier.",
+          "enum": ["suncoast-main"],
+          "maxLength": 32
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the player is actively online in the room."
+        },
+        "x": {
+          "type": "number",
+          "description": "World X coordinate (-350..350)."
+        },
+        "y": {
+          "type": "number",
+          "description": "World Y altitude (-15..260)."
+        },
+        "z": {
+          "type": "number",
+          "description": "World Z coordinate (-350..350)."
+        },
+        "yaw": {
+          "type": "number",
+          "description": "Facing yaw angle in radians (-20..20)."
+        },
+        "heroMode": {
+          "type": "string",
+          "description": "Active hero skin.",
+          "enum": ["classic", "spiderman", "hulk", "superman"],
+          "maxLength": 16
+        },
+        "outfit": {
+          "type": "string",
+          "description": "Active outfit ID for classic mode.",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "inVehicle": {
+          "type": "boolean",
+          "description": "True when the player is inside a vehicle."
+        },
+        "isSuperFlying": {
+          "type": "boolean",
+          "description": "True when flying as Superman."
+        },
+        "isWebSwinging": {
+          "type": "boolean",
+          "description": "True when swinging as Spider-Man."
+        },
+        "isEyeLaser": {
+          "type": "boolean",
+          "description": "True when firing Superman eye lasers."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when session doc was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when presence was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "room",
+        "active",
+        "x",
+        "y",
+        "z",
+        "yaw",
+        "heroMode",
+        "outfit",
+        "inVehicle",
+        "isSuperFlying",
+        "isWebSwinging",
+        "isEyeLaser",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/players/{userId}": {
+      "schema": { "$ref": "#/entities/PlayerSave" },
+      "description": "Private owner-only cloud save document keyed by Firebase Auth UID."
+    },
+    "/presence/{playerId}": {
+      "schema": { "$ref": "#/entities/PlayerPresence" },
+      "description": "Public signed-in multiplayer presence document keyed by Firebase Auth UID for live position and hero avatar sync."
+    }
+  }
+}

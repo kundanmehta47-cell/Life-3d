@@ -1,0 +1,6 @@
+{
+  "name": "gta by utsav khanna",
+  "description": "Sun-drenched 3D open-world coastal sandbox game featuring driving, exploration, dynamic police chases, missions, and real-life city activities.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
